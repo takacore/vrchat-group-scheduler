@@ -36,7 +36,9 @@ https://drive.google.com/file/d/19oLJXNCheJwVyDH7iHtjL9J8E4tvRUyE/preview
 `vrchat.com` のみ。
 
 ### 使用権限（manifest）
-`storage`, `unlimitedStorage`, `alarms`, `cookies`, `notifications`。
+`storage`, `unlimitedStorage`, `alarms`, `cookies`, `notifications`, `scripting`。
+
+予約時刻に `scripting` を使い、VRChat ページ上で画像と投稿を送信します。利用可能なページがない場合はバックグラウンドで一時タブを開き、送信後に閉じます。処理中はタブを閉じないでください。
 
 ## 制限・注意
 

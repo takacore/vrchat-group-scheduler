@@ -3,15 +3,7 @@ import { api } from './api.js';
 import { storage } from './storage.js';
 import { scheduler } from './scheduler.js';
 
-// Only ever turn a data:image/ URL into a blob. This prevents an imported
-// backup (or any crafted post) from making the SW fetch an arbitrary URL.
-async function dataUrlToBlob(dataUrl) {
-    if (typeof dataUrl !== 'string' || !/^data:image\//i.test(dataUrl)) {
-        throw new Error('画像データが不正です（data:image/ 形式のみ許可）');
-    }
-    const res = await fetch(dataUrl);
-    return res.blob();
-}
+import { withPostingTab } from './posting-tab.js';
 
 // Compute the next fire time for a recurring post, strictly in the future.
 // If the SW slept through several periods we jump to the next upcoming one
@@ -153,20 +145,21 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     let hardError = null;
 
     try {
-        let imageId = null;
-        if (post.imageDataUrl) {
-            try {
-                const blob = await dataUrlToBlob(post.imageDataUrl);
-                const filename = post.imageName || 'image.png';
-                imageId = await api.uploadImage(blob, filename, 'gallery');
-            } catch (uploadErr) {
-                vrcImageError = uploadErr.message;
-                console.warn('VRChat image upload failed, posting without image:', uploadErr);
+        await withPostingTab(async tabId => {
+            let imageId = null;
+            if (post.imageDataUrl) {
+                try {
+                    const filename = post.imageName || 'image.png';
+                    imageId = await api.uploadImage(tabId, post.imageDataUrl, filename, 'gallery');
+                } catch (uploadErr) {
+                    vrcImageError = uploadErr.message;
+                    console.warn('VRChat image upload failed, posting without image:', uploadErr);
+                }
             }
-        }
 
-        const result = await api.createGroupPost(post.groupId, post.title, post.text, post.sendNotification, imageId);
-        console.log('Post successful:', result);
+            const result = await api.createGroupPost(tabId, post.groupId, post.title, post.text, post.sendNotification, imageId);
+            console.log('Post successful:', result);
+        });
 
     } catch (error) {
         hardError = error.message;

@@ -1,14 +1,16 @@
 {
     "manifest_version": 3,
     "name": "VRChat Group Notify Scheduler",
-    "version": "2.2.1",
+    "version": "2.2.2.1",
+    "version_name": "2.2.2-rc.1",
     "description": "Schedule and automate group announcements on VRChat.",
     "permissions": [
         "storage",
         "unlimitedStorage",
         "alarms",
         "cookies",
-        "notifications"
+        "notifications",
+        "scripting"
     ],
     "host_permissions": [
         "https://vrchat.com/*"

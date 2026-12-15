@@ -1,12 +1,14 @@
 import { storage } from './storage.js';
 
+import { postFromTab } from './posting-tab.js';
+
 const VRC_API_URL = 'https://vrchat.com/api/1';
 const MIN_REQUEST_INTERVAL = 200; // 500ms minimum between requests
 
 let lastRequestTime = 0;
 let onRateLimitCallback = null;
 
-async function apiRequest(endpoint, options = {}) {
+async function apiRequest(endpoint, write) {
     const now = Date.now();
     const elapsed = now - lastRequestTime;
     if (elapsed < MIN_REQUEST_INTERVAL) {
@@ -18,18 +20,10 @@ async function apiRequest(endpoint, options = {}) {
     const maxRetries = 3;
     let backoff = 2000;
 
-    const isMultipart = options.body instanceof FormData;
-    const baseHeaders = isMultipart ? {} : { 'Content-Type': 'application/json' };
-
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const res = await fetch(url, {
-            ...options,
-            headers: {
-                ...baseHeaders,
-                ...options.headers,
-            },
-            credentials: 'include',
-        });
+        const res = write
+            ? await postFromTab(write.tabId, url, write.body)
+            : await fetch(url, { credentials: 'include' });
 
         if (res.status === 401) {
             throw new Error('Unauthorized');
@@ -399,12 +393,12 @@ export const api = {
         return getGroupDetail(groupId);
     },
 
-    async createGroupPost(groupId, title, text, sendNotification = false, imageId = null) {
+    async createGroupPost(tabId, groupId, title, text, sendNotification = false, imageId = null) {
+        if (!/^grp_[a-zA-Z0-9-]+$/.test(groupId)) throw new Error('グループIDが不正です');
         const body = { title, text, sendNotification };
         if (imageId) body.imageId = imageId;
         const res = await apiRequest(`/groups/${groupId}/posts`, {
-            method: 'POST',
-            body: JSON.stringify(body)
+            tabId, body: JSON.stringify(body)
         });
         // apiRequest returns (does not throw on) 404, so confirm success before
         // treating the body as a created post — otherwise a deleted group / lost
@@ -419,13 +413,12 @@ export const api = {
         return res.json();
     },
 
-    async uploadImage(blob, filename = 'image.png', tag = 'gallery') {
-        const form = new FormData();
-        form.append('file', blob, filename);
-        form.append('tag', tag);
+    async uploadImage(tabId, dataUrl, filename = 'image.png', tag = 'gallery') {
+        if (typeof dataUrl !== 'string' || !/^data:image\//i.test(dataUrl)) {
+            throw new Error('画像データが不正です（data:image/ 形式のみ許可）');
+        }
         const res = await apiRequest('/file/image', {
-            method: 'POST',
-            body: form,
+            tabId, body: { dataUrl, filename, tag }
         });
         const data = await res.json();
         if (!res.ok || !data.id) {
